@@ -1,0 +1,315 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>For Sukhman</title>
+<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500&family=Fraunces:opsz,wght@9..144,300;9..144,500&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#0e1a38;--cream:#f4ead5;--gold:#e8bd6a;--dim:#9aa3bd;color-scheme:dark}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:radial-gradient(ellipse at 50% 15%,#25336b,var(--ink) 65%) fixed var(--ink);color:var(--cream);font:300 1.1rem/1.6 Fraunces,Georgia,serif;min-height:100vh;min-height:100dvh;text-align:center;overflow-x:hidden}
+canvas{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}
+section{position:relative;min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1.5rem;padding:4.5rem 1.5rem;animation:in 1.4s ease both}
+[hidden]{display:none!important}
+@keyframes in{from{opacity:0}}
+h1{font-weight:300;font-size:clamp(2.2rem,10vw,3.6rem);line-height:1.15}
+#clock{font-size:1.6rem;color:var(--gold);font-variant-numeric:tabular-nums}
+button{font:inherit;color:var(--cream);background:none;border:1px solid var(--gold);border-radius:99px;min-height:48px;padding:.5rem 1.6rem;cursor:pointer}
+button:focus-visible{outline:2px solid var(--cream);outline-offset:3px}
+#sound{position:fixed;z-index:2;top:calc(12px + env(safe-area-inset-top,0px));right:12px;font-size:.85rem;border-color:#ffffff33}
+#sky{position:relative;width:min(300px,82vw);aspect-ratio:100/130}
+#sky svg{width:100%;height:100%;overflow:visible}
+line{stroke:var(--gold);stroke-width:.6;stroke-linecap:round;stroke-dasharray:1;stroke-dashoffset:1;transition:stroke-dashoffset .9s ease;filter:drop-shadow(0 0 2px var(--gold))}
+line.on{stroke-dashoffset:0}
+.star{position:absolute;width:48px;height:48px;min-height:0;padding:0;border:0;transform:translate(-50%,-50%);font-size:1.1rem;color:var(--dim);transition:color .6s,font-size .6s,text-shadow .6s}
+.star:disabled{cursor:default;opacity:.55}
+.star.next{font-size:2.1rem;color:var(--gold);animation:glow 2s ease-in-out infinite}
+.star.lit{opacity:1;font-size:1.5rem;color:var(--cream);text-shadow:0 0 10px var(--gold),0 0 22px var(--gold)}
+@keyframes glow{50%{text-shadow:0 0 22px var(--gold);transform:translate(-50%,-50%) scale(1.2)}}
+.done{animation:shine 3.5s ease-in-out infinite}
+@keyframes shine{50%{filter:drop-shadow(0 0 16px var(--gold))}}
+#note.fresh{animation:rise .8s ease both}
+@keyframes rise{from{opacity:0;transform:translateY(8px);filter:blur(5px)}}
+#count{font-size:.85rem;color:var(--dim)}
+#note{min-height:6.5rem;max-width:22rem}
+#letter p{font-family:Caveat,cursive;font-size:1.65rem;line-height:1.45;max-width:24rem;animation:in 1.6s ease both}
+#last{min-height:2rem;color:var(--gold)}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+body{background:linear-gradient(#070b22,#1b2159 55%,#3d2463) fixed #070b22;text-shadow:0 1px 8px #070b22}
+body::before{content:"";position:fixed;inset:0;pointer-events:none;background:radial-gradient(circle at 15% 25%,#2dd4bf22,transparent 40%),radial-gradient(circle at 85% 55%,#ec489922,transparent 45%);animation:drift 14s ease-in-out infinite alternate}
+@keyframes drift{to{transform:translate(4%,-3%) scale(1.1)}}
+button{background:#0b103088}
+.star{background:none}
+</style>
+</head>
+<body>
+<canvas id="c" aria-hidden="true"></canvas>
+<div id="show" aria-hidden="true" style="position:fixed;inset:0;pointer-events:none"></div>
+<audio id="music" src="music.mp3" loop preload="auto"></audio>
+<script src="https://cdn.jsdelivr.net/npm/fireworks-js@2.10.7/dist/index.umd.js"></script>
+<canvas id="fx" aria-hidden="true"></canvas>
+<button id="sound" aria-pressed="true">Sound on</button>
+
+<section id="intro">
+  <h1>For Sukhman</h1>
+  <button id="begin">Tap to begin</button>
+</section>
+
+<section id="gate" hidden>
+  <h1 id="hello">Hey Sukhman.<br>Not yet.</h1>
+  <p id="clock" role="timer"></p>
+  <button id="go" hidden>Okay, now</button>
+</section>
+
+<section id="stars" hidden>
+  <p>Follow the bright star.</p>
+  <div id="sky"><svg viewBox="0 0 100 130" aria-hidden="true"></svg></div>
+  <p id="note" aria-live="polite"></p>
+  <p id="count"></p>
+  <button id="read" hidden>There’s more</button>
+</section>
+
+<section id="letter" hidden>
+  <div id="lines"></div>
+  <button id="more">One more thing</button>
+  <p id="last" aria-live="polite"></p>
+</section>
+
+<script>
+const LETTER=[
+ "Happy New Year, Sukhman.",
+ "Some people make a year louder. You made mine easier. Ordinary days were better with you in them, and I noticed, even when I acted like I didn’t.",
+  "You have no idea how much you do just by being you. You turn a dull day into a decent one and a decent one into a story. You’ve made me feel less alone without even trying.",
+ "So if you ever wonder whether you matter, you do. Quite a lot, actually.",
+ "I hope 2027 is really kind to you. And when it isn’t, you know where to find me.",
+ "Love ya. Always in your corner."];
+const $=id=>document.getElementById(id);
+const calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/* sound: chimes here, music from music.mp3, crackers from fireworks-js */
+let audio,master,fw,on=true;
+function startAudio(){
+  const m=$('music');m.volume=.35;m.play().catch(()=>{});
+  const AC=window.AudioContext||window.webkitAudioContext;
+  if(!audio&&AC){audio=new AC();audio.resume();master=audio.createGain();master.connect(audio.destination)}
+  const F=window.Fireworks&&(window.Fireworks.default||window.Fireworks.Fireworks||window.Fireworks);
+  if(!fw&&F&&!calm)fw=new F($('show'),{
+    particles:110,explosion:7,intensity:12,traceLength:3,flickering:60,
+    delay:{min:50,max:90},hue:{min:0,max:360},mouse:{click:false,move:false}
+  });
+}
+function tone(f,delay,vol,len){
+  if(!on||!audio)return;
+  const t=audio.currentTime+delay,o=audio.createOscillator(),g=audio.createGain();
+  o.frequency.value=f;
+  g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.001,t+len);
+  o.connect(g).connect(master);o.start(t);o.stop(t+len);
+}
+const chime=(f=660,delay=0)=>tone(f,delay,.1,1.5);
+$('sound').onclick=()=>{
+  on=!on;startAudio();
+  if(master)master.gain.value=on?1:0;
+  $('music').muted=!on;
+  $('sound').textContent=on?'Sound on':'Sound off';
+  $('sound').setAttribute('aria-pressed',on);
+};
+
+/* sky and crackers */
+const c=$('c'),x=c.getContext('2d'),fc=$('fx'),f=fc.getContext('2d');
+let W,H,sparks=[],shoots=[],stars=[],town=[],showStars=false;
+const COLORS=['#ff5fa2','#2ee6d6','#ffd166','#b388ff','#7dff8a','#ff8a4c'];
+const pick=a=>a[Math.random()*a.length|0];
+function size(){
+  const d=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;
+  for(const [el,g] of [[c,x],[fc,f]]){el.width=W*d;el.height=H*d;g.setTransform(d,0,0,d,0,0)}
+  stars=Array.from({length:150},()=>[Math.random()*W,Math.random()*H,Math.random()*1.4+.2,Math.random()*6]);
+  town=[];
+  for(let a=0;a<W;){const w=22+Math.random()*34;town.push([a,w,25+Math.random()*60]);a+=w}
+}
+addEventListener('resize',size);size();
+
+function spark(px,py,vx,vy,color,life=1,g=.035,fade=.012,r=2){
+  if(sparks.length<1400)sparks.push({x:px,y:py,vx,vy,color,life,g,fade,r});
+}
+function burst(px,py,n,speed){
+  if(calm)return;
+  for(let i=0;i<n;i++){
+    const a=Math.random()*Math.PI*2,v=Math.random()*speed+.4;
+    spark(px,py,Math.cos(a)*v,Math.sin(a)*v,pick(COLORS));
+  }
+}
+const KINDS=['rings','willow','palm','spiral','star','crackle'];
+function fancy(kind=pick(KINDS)){
+  if(calm)return;
+  const px=W*(.15+Math.random()*.7),py=H*(.12+Math.random()*.3),col=pick(COLORS),col2=pick(COLORS);
+  spark(px,H,0,-(H-py)/45,col,1,0,.022,2.2);
+  setTimeout(()=>{
+    const put=(a,v,c,life=1.1,g=.025,fade=.012,r=2)=>spark(px,py,Math.cos(a)*v,Math.sin(a)*v,c,life,g,fade,r);
+    for(let i=0;i<90;i++){
+      const a=i/90*Math.PI*2;
+      if(kind==='rings')put(a,i%2?4:2.2,i%2?col:col2);
+      else if(kind==='willow')put(a,Math.random()*3,'#ffd166',1.5,.04,.009,1.5);
+      else if(kind==='palm')put(Math.floor(i/11)/9*Math.PI*2,1+(i%11)*.38,col,1.2,.045);
+      else if(kind==='spiral')put(a*3,.8+i/24,i%3?col:'#fff');
+      else if(kind==='star'){const q=(i%18)/18,v=i<90?4-2.4*(1-Math.abs(2*q-1)):0;put(a-Math.PI/2,v,col)}
+      else put(Math.random()*7,Math.random()*4.5,i%2?'#fff':col,.4+Math.random()*.7,.02,.022,1.5);
+    }
+  },750);
+}
+function launch(){if(Math.random()<.5)fancy();else if(fw)fw.launch(1)}
+function heart(px=W*(.2+Math.random()*.6),py=H*(.15+Math.random()*.25),k=2.8){
+  if(calm)return;
+  spark(px,H,0,-(H-py)/45,'#ffd166',1,0,.022,2.5);
+  setTimeout(()=>{
+    const col=pick(['#ff5fa2','#ffd166','#2ee6d6','#b388ff']);
+    for(const [size,color] of [[1,col],[.6,'#fff']])for(let i=0;i<70;i++){
+      const a=i/70*Math.PI*2,m=k*size/16;
+      spark(px,py,16*Math.sin(a)**3*m,-(13*Math.cos(a)-5*Math.cos(2*a)-2*Math.cos(3*a)-Math.cos(4*a))*m,color,1.3,.008,.011,2.4);
+    }
+  },750);
+}
+setInterval(()=>{if(showStars&&!document.hidden&&$('letter').hidden&&Math.random()<.5)heart()},5000);
+function volley(n){for(let i=0;i<n;i++)setTimeout(launch,i*300)}
+setInterval(()=>{if(showStars&&!document.hidden)fancy()},3200);
+function meteor(){shoots.push({x:Math.random()*W*.8-80,y:Math.random()*H*.35,life:1})}
+setInterval(()=>{if(showStars&&!calm&&!document.hidden)meteor()},2600);
+addEventListener('pointerdown',e=>{if(showStars&&!e.target.closest('button'))launch()});
+
+(function draw(t){
+  x.clearRect(0,0,W,H);
+  for(const [a,b,r,p] of stars){
+    x.globalAlpha=calm?.5:.4+.4*Math.sin((t||0)/800+p);
+    x.fillStyle='#fff';x.beginPath();x.arc(a,b,r,0,7);x.fill();
+  }
+  for(const m of shoots){
+    const g=x.createLinearGradient(m.x,m.y,m.x-100,m.y-40);
+    g.addColorStop(0,'#fff');g.addColorStop(1,'#fff0');
+    x.globalAlpha=m.life;x.strokeStyle=g;x.lineWidth=2;
+    x.beginPath();x.moveTo(m.x,m.y);x.lineTo(m.x-100,m.y-40);x.stroke();
+    m.x+=10;m.y+=4;m.life-=.014;
+  }
+  shoots=shoots.filter(m=>m.life>0);
+  x.globalAlpha=1;
+  for(const [a,w,h] of town){
+    x.fillStyle='#05071a';x.fillRect(a,H-h,w+1,h);
+    x.fillStyle='#ffd16699';x.fillRect(a+6,H-h+9,3,4);x.fillRect(a+w-10,H-h+22,3,4);
+  }
+  f.globalCompositeOperation='destination-out';
+  f.fillStyle='rgba(0,0,0,.22)';f.fillRect(0,0,W,H);
+  f.globalCompositeOperation='lighter';
+  for(const p of sparks){
+    p.x+=p.vx;p.y+=p.vy;p.vy+=p.g;p.vx*=.975;p.vy*=.975;p.life-=p.fade;
+    f.globalAlpha=Math.max(0,Math.min(p.life,1));f.fillStyle=p.color;
+    f.beginPath();f.arc(p.x,p.y,p.r,0,7);f.fill();
+  }
+  sparks=sparks.filter(p=>p.life>0);
+  f.globalAlpha=1;requestAnimationFrame(draw);
+})();
+
+/* gate */
+const target=new Date(2027,0,1).getTime();
+const preview=new URLSearchParams(location.search).has('preview');
+let timer;
+function tick(){
+  const left=target-Date.now();
+  if(preview||left<=0){
+    clearInterval(timer);
+    $('hello').innerHTML='Hey Sukhman.<br>It’s time.';
+    $('clock').hidden=true;$('go').hidden=false;
+    return;
+  }
+  const s=Math.ceil(left/1000),d=Math.floor(s/86400);
+  const p=n=>String(n).padStart(2,'0');
+  $('clock').textContent=(d?d+(d>1?' days ':' day '):'')+p(Math.floor(s/3600)%24)+':'+p(Math.floor(s/60)%60)+':'+p(s%60);
+}
+timer=setInterval(tick,500);tick();
+
+/* secret skip: top-left twice, bottom-right twice, top-left once, within 6s */
+const CODE='AABBA';
+let taps='',first=0;
+addEventListener('pointerdown',e=>{
+  if($('gate').hidden||!$('go').hidden)return;
+  const z=e.clientX<90&&e.clientY<90?'A':e.clientX>innerWidth-90&&e.clientY>innerHeight-90?'B':'';
+  if(!z){taps='';return}
+  if(!taps||Date.now()-first>6000){taps='';first=Date.now()}
+  taps=(taps+z).slice(-5);
+  if(taps===CODE){taps='';$('go').click()}
+});
+
+function show(id){
+  for(const s of document.querySelectorAll('section'))s.hidden=s.id!==id;
+  scrollTo(0,0);
+}
+$('begin').onclick=()=>{startAudio();chime(784);show('gate')};
+$('go').onclick=()=>{
+  $('go').hidden=true;$('hello').hidden=true;
+  showStars=true;
+  if(fw)fw.start();
+  volley(9);
+  heart(W*.5,H*.3,3.6);
+  setTimeout(()=>show('stars'),calm?0:4800);
+};
+
+/* constellation: one star, one note, in S order */
+const S=[
+ [78,25,"I hope 2027 is gentle with you."],
+ [55,12,"You make ordinary days easier."],
+ [28,20,"The way you see me. Whatever it is you see, I hope you never stop seeing it."],
+ [25,45,"I hope you laugh until you can’t breathe, a lot."],
+ [50,62,"On your heavy days, you don’t have to act fine with me."],
+ [75,78,"I hope the thing you’re quietly wishing for finds you."],
+ [74,105,"I’m proud of you, even when I forget to say it."],
+ [48,118,"However busy life gets, I’m still your person to call."],
+ [20,105,"S is for Sukhman. Obviously."]];
+const svg=$('sky').querySelector('svg');
+let step=0;
+const lines=S.slice(1).map(([x2,y2],i)=>{
+  const l=document.createElementNS('http://www.w3.org/2000/svg','line');
+  const at={x1:S[i][0],y1:S[i][1],x2,y2,pathLength:1};
+  for(const k in at)l.setAttribute(k,at[k]);
+  svg.append(l);return l;
+});
+const btns=S.map(([px,py,msg],i)=>{
+  const b=document.createElement('button');
+  b.className='star'+(i?'':' next');b.disabled=i>0;b.textContent='✦';
+  b.style.left=px+'%';b.style.top=py/1.3+'%';
+  b.setAttribute('aria-label','Star '+(i+1));
+  b.onclick=()=>{
+    if(i!==step){$('note').textContent=msg;return}
+    step++;
+    b.classList.remove('next');b.classList.add('lit');
+    if(i)lines[i-1].classList.add('on');
+    const n=$('note');n.textContent=msg;
+    n.classList.remove('fresh');void n.offsetWidth;n.classList.add('fresh');
+    $('count').textContent=step+' of '+S.length;
+    const r=b.getBoundingClientRect();
+    burst(r.left+r.width/2,r.top+r.height/2,24,2);
+    chime([523,587,659,784,880,1047,1175,1319,1568][i]);
+    if(btns[step]){btns[step].disabled=false;btns[step].classList.add('next')}
+    else{$('sky').classList.add('done');$('read').hidden=false;volley(4)}
+  };
+  $('sky').append(b);return b;
+});
+
+/* letter */
+$('read').onclick=()=>{
+  LETTER.forEach((text,i)=>{
+    const p=document.createElement('p');
+    p.textContent=text;p.style.animationDelay=i*2+'s';p.style.marginBottom='1rem';
+    $('lines').append(p);
+  });
+  show('letter');
+};
+let big=false;
+$('more').onclick=()=>{
+  if(big){volley(6);heart();return}
+  big=true;
+  $('more').textContent='Light it up';
+  $('last').textContent='Stay exactly you, Sukhu.';
+  volley(8);
+  heart(W*.5,H*.28,3.8);
+};
+</script>
+</body>
+</html>
